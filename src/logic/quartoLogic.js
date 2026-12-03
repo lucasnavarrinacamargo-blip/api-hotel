@@ -1,7 +1,5 @@
-import { QuartoRepository } from '../repositories/quartoRepository.js';
+import * as quartoRepository from '../repositories/quartoRepository.js';
 
-export class QuartoLogic {
-  static async listar() {
-    return await QuartoRepository.listar();
-  }
+export async function listar() {
+  return await quartoRepository.listar();
 }

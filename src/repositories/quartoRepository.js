@@ -7,14 +7,21 @@ const CONSULTA_QUARTOS = `
   JOIN tipos_quarto ON tipos_quarto.id = quartos.tipo_id
 `;
 
-export class QuartoRepository {
-  static async listar() {
-    const resultado = await pool.query(`${CONSULTA_QUARTOS} ORDER BY quartos.id`);
-    return resultado.rows;
-  }
+export async function listar() {
+  const consulta = await pool.query(`${CONSULTA_QUARTOS} ORDER BY quartos.id`);
+  return consulta.rows;
+}
 
-  static async buscarPorId(id) {
-    const resultado = await pool.query(`${CONSULTA_QUARTOS} WHERE quartos.id = $1::bigint`, [id]);
-    return resultado.rows[0];
-  }
+export async function buscarPorId(id, cliente = pool) {
+  const consulta = await cliente.query(`${CONSULTA_QUARTOS} WHERE quartos.id = $1::bigint`, [id]);
+  return consulta.rows[0];
+}
+
+export async function buscarParaAlterar(id, cliente) {
+  const consulta = await cliente.query('SELECT id, status FROM quartos WHERE id = $1 FOR UPDATE', [id]);
+  return consulta.rows[0];
+}
+
+export async function alterarStatus(id, status, cliente) {
+  await cliente.query('UPDATE quartos SET status = $1 WHERE id = $2', [status, id]);
 }

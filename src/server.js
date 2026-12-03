@@ -1,19 +1,22 @@
 import express from 'express';
 import { pathToFileURL } from 'node:url';
-import { ReservaController } from './controllers/reservaController.js';
-import { QuartoController } from './controllers/quartoController.js';
-import { ErroAplicacao } from './erroAplicacao.js';
+import * as reservaController from './controllers/reservaController.js';
+import * as quartoController from './controllers/quartoController.js';
 
 export const aplicacao = express();
 
 aplicacao.use(express.json());
 
-aplicacao.get('/reservas', ReservaController.listar);
-aplicacao.get('/reservas/:id', ReservaController.buscarPorId);
-aplicacao.post('/reservas', ReservaController.criar);
-aplicacao.put('/reservas/:id', ReservaController.atualizar);
-aplicacao.delete('/reservas/:id', ReservaController.excluir);
-aplicacao.get('/quartos', QuartoController.listar);
+aplicacao.get('/reservas', reservaController.listar);
+aplicacao.get('/reservas/:id', reservaController.buscarPorId);
+aplicacao.post('/reservas', reservaController.criar);
+aplicacao.put('/reservas/:id', reservaController.atualizar);
+aplicacao.delete('/reservas/:id', reservaController.excluir);
+aplicacao.get('/quartos', quartoController.listar);
+aplicacao.patch('/reservas/:id/checkin', reservaController.fazerCheckin);
+aplicacao.patch('/reservas/:id/checkout', reservaController.fazerCheckout);
+aplicacao.post('/reservas/:id/consumos', reservaController.registrarConsumo);
+aplicacao.patch('/reservas/:id/cancelar', reservaController.cancelar);
 
 aplicacao.use((requisicao, resposta) => {
   resposta.status(404).json({ erro: 'Rota não encontrada.' });
@@ -24,7 +27,10 @@ aplicacao.use((erro, requisicao, resposta, proximo) => {
     return proximo(erro);
   }
 
-  if (erro instanceof ErroAplicacao) {
+  if (erro.status === 400 || erro.status === 404 || erro.status === 409) {
+    if (erro.type === 'entity.parse.failed') {
+      return resposta.status(400).json({ erro: 'O corpo da requisição deve ser um JSON válido.' });
+    }
     return resposta.status(erro.status).json({ erro: erro.message });
   }
 
@@ -35,6 +41,9 @@ aplicacao.use((erro, requisicao, resposta, proximo) => {
       if (requisicao.method === 'DELETE') {
         return resposta.status(409).json({ erro: 'O registro possui vínculos que impedem a exclusão.' });
       }
+      if (requisicao.route?.path === '/reservas/:id/consumos') {
+        return resposta.status(400).json({ erro: 'A reserva ou o serviço informado não existe.' });
+      }
       return resposta.status(400).json({ erro: 'O hóspede ou o quarto informado não existe.' });
     case '23P01':
       return resposta.status(409).json({ erro: 'Já existe uma reserva para esse quarto no período informado.' });
@@ -42,10 +51,6 @@ aplicacao.use((erro, requisicao, resposta, proximo) => {
       return resposta.status(400).json({ erro: 'Os dados não atendem às regras do banco.' });
     case '23502':
       return resposta.status(400).json({ erro: 'Preencha todos os campos obrigatórios.' });
-  }
-
-  if (erro.type === 'entity.parse.failed') {
-    return resposta.status(400).json({ erro: 'O corpo da requisição deve ser um JSON válido.' });
   }
 
   return resposta.status(500).json({ erro: 'Ocorreu um erro interno no servidor.' });
