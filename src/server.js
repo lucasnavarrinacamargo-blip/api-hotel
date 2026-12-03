@@ -18,42 +18,42 @@ aplicacao.patch('/reservas/:id/checkout', reservaController.fazerCheckout);
 aplicacao.post('/reservas/:id/consumos', reservaController.registrarConsumo);
 aplicacao.patch('/reservas/:id/cancelar', reservaController.cancelar);
 
-aplicacao.use((requisicao, resposta) => {
-  resposta.status(404).json({ erro: 'Rota não encontrada.' });
+aplicacao.use((request, response) => {
+  response.status(404).json({ erro: 'Rota não encontrada.' });
 });
 
-aplicacao.use((erro, requisicao, resposta, proximo) => {
-  if (resposta.headersSent) {
+aplicacao.use((erro, request, response, proximo) => {
+  if (response.headersSent) {
     return proximo(erro);
   }
 
   if (erro.status === 400 || erro.status === 404 || erro.status === 409) {
     if (erro.type === 'entity.parse.failed') {
-      return resposta.status(400).json({ erro: 'O corpo da requisição deve ser um JSON válido.' });
+      return response.status(400).json({ erro: 'O corpo da requisição deve ser um JSON válido.' });
     }
-    return resposta.status(erro.status).json({ erro: erro.message });
+    return response.status(erro.status).json({ erro: erro.message });
   }
 
   switch (erro.code) {
     case '23505':
-      return resposta.status(409).json({ erro: 'Já existe um registro com esses dados.' });
+      return response.status(409).json({ erro: 'Já existe um registro com esses dados.' });
     case '23503':
-      if (requisicao.method === 'DELETE') {
-        return resposta.status(409).json({ erro: 'O registro possui vínculos que impedem a exclusão.' });
+      if (request.method === 'DELETE') {
+        return response.status(409).json({ erro: 'O registro possui vínculos que impedem a exclusão.' });
       }
-      if (requisicao.route?.path === '/reservas/:id/consumos') {
-        return resposta.status(400).json({ erro: 'A reserva ou o serviço informado não existe.' });
+      if (request.route?.path === '/reservas/:id/consumos') {
+        return response.status(400).json({ erro: 'A reserva ou o serviço informado não existe.' });
       }
-      return resposta.status(400).json({ erro: 'O hóspede ou o quarto informado não existe.' });
+      return response.status(400).json({ erro: 'O hóspede ou o quarto informado não existe.' });
     case '23P01':
-      return resposta.status(409).json({ erro: 'Já existe uma reserva para esse quarto no período informado.' });
+      return response.status(409).json({ erro: 'Já existe uma reserva para esse quarto no período informado.' });
     case '23514':
-      return resposta.status(400).json({ erro: 'Os dados não atendem às regras do banco.' });
+      return response.status(400).json({ erro: 'Os dados não atendem às regras do banco.' });
     case '23502':
-      return resposta.status(400).json({ erro: 'Preencha todos os campos obrigatórios.' });
+      return response.status(400).json({ erro: 'Preencha todos os campos obrigatórios.' });
   }
 
-  return resposta.status(500).json({ erro: 'Ocorreu um erro interno no servidor.' });
+  return response.status(500).json({ erro: 'Ocorreu um erro interno no servidor.' });
 });
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
