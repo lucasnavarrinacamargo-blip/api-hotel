@@ -1,75 +1,143 @@
 # API Hotel — Grupo 4
 
-## Integrantes
+Trabalho Integrado de Programação Orientada a Objetos e Banco de Dados.
 
-Lucas, Vini e Marvin.
+**Integrantes:** Lucas, Marvin e Vini.
 
-## Tema
+**Tema:** Hotel.
 
-Hotel — Grupo 4.
+Neste trabalho, desenvolvemos uma API para gerenciar as reservas de um hotel, consultar os quartos, fazer check-in e check-out, registrar consumos e cancelar reservas.
 
-## Como subir o banco
+## Tecnologias
 
-1. Crie um projeto gratuito no Supabase.
-2. Abra o SQL Editor do projeto novo.
-3. Execute o `data/banco.sql` original. O script recria as tabelas e os dados iniciais.
-4. Em **Connect**, copie a URI do **Session Pooler**.
-5. Copie `.env.example` para `.env` e configure `DATABASE_URL` com a URI e a senha do projeto.
+- Node.js 22
+- Express
+- PostgreSQL (Supabase)
+- JavaScript (ES Modules) e biblioteca pg
+
+## Como configurar o banco
+
+1. Crie um projeto gratuito no Supabase, na região de São Paulo.
+2. Abra o SQL Editor e execute o arquivo `data/banco.sql` fornecido pelo professor.
+3. Confira as tabelas `tipos_quarto`, `quartos`, `hospedes`, `reservas`, `servicos` e `consumos` no Table Editor.
+4. Clique em Connect e selecione URI e Session pooler (porta 5432).
+5. Copie o endereço e troque `[YOUR-PASSWORD]` pela senha do banco.
+
+Atenção: rodar o SQL novamente apaga os dados e recria as tabelas. Não altere a estrutura original do banco.
 
 ## Como executar a API
 
-Use Node.js 22. Com o `.env` configurado, execute:
+Com o Node.js 22 instalado, abra a pasta do projeto no terminal e execute:
 
-```sh
+```bash
 npm ci
+```
+
+Crie o arquivo `.env` usando o `.env.example` como modelo:
+
+```env
+PORT=3000
+DATABASE_URL=postgresql://postgres.REFERENCIA:SUA_SENHA@HOST_DO_POOLER:5432/postgres
+```
+
+Troque os valores de exemplo pelos dados do seu projeto. O `.env` não deve ir para o GitHub.
+
+Depois, inicie a API:
+
+```bash
 npm start
 ```
 
-A API usa `http://localhost:3000` por padrão.
+A API estará em `http://localhost:3000` se estiver usando a porta 3000.
 
 ## Rotas
 
-| Método | Caminho | Finalidade |
-| --- | --- | --- |
-| GET | `/reservas` | Listar as reservas. |
-| GET | `/reservas/:id` | Buscar uma reserva pelo ID. |
-| POST | `/reservas` | Cadastrar uma reserva confirmada e calcular as diárias. |
-| PUT | `/reservas/:id` | Atualizar hóspede, quarto, datas ou quantidade de hóspedes. |
-| DELETE | `/reservas/:id` | Excluir uma reserva sem consumos. |
-| GET | `/quartos` | Listar os quartos com tipo, capacidade, diária e status. |
-| PATCH | `/reservas/:id/checkin` | Registrar a chegada e marcar o quarto como ocupado. |
-| PATCH | `/reservas/:id/checkout` | Somar consumos às diárias, finalizar a reserva e liberar o quarto. |
-| POST | `/reservas/:id/consumos` | Registrar um consumo pelo preço cadastrado do serviço. |
-| PATCH | `/reservas/:id/cancelar` | Cancelar a reserva e liberar o período. |
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/reservas` | Lista as reservas. |
+| GET | `/reservas/:id` | Busca uma reserva pelo ID. |
+| POST | `/reservas` | Cria uma reserva e calcula o valor das diárias. |
+| PUT | `/reservas/:id` | Atualiza a reserva, preservando seu status. |
+| DELETE | `/reservas/:id` | Exclui uma reserva sem dependências. |
+| GET | `/quartos` | Lista os quartos com tipo, capacidade e status. |
+| PATCH | `/reservas/:id/checkin` | Altera a reserva para hospedado e o quarto para ocupado. |
+| PATCH | `/reservas/:id/checkout` | Finaliza a reserva, soma os consumos e libera o quarto. |
+| POST | `/reservas/:id/consumos` | Registra um consumo na reserva. |
+| PATCH | `/reservas/:id/cancelar` | Altera a reserva para cancelada. |
 
-O `PUT` preserva o status e recalcula o total quando mudam o quarto ou as datas. Enquanto a reserva está hospedada, o quarto é mantido. O check-in exige uma reserva confirmada e um quarto disponível. O check-out exige uma reserva hospedada e, se repetido, devolve o total já finalizado. Reservas finalizadas ou canceladas ficam fechadas para novos consumos. Cancelar ou excluir uma reserva hospedada também libera o quarto. As datas de check-in e consumo seguem o horário de Brasília.
+## Testes da API
 
-## Testes para a apresentação
+Para testar as rotas, use o Postman ou o Insomnia. Nas requisições que precisam de um body, use JSON (`Content-Type: application/json`).
 
-Os exemplos usam os dados iniciais do SQL. O corpo base para criar uma reserva é `{"hospedeId":1,"quartoId":1,"entrada":"2099-06-10","saida":"2099-06-12","qtdHospedes":1}`. Envie JSON com `Content-Type: application/json`. Em cada linha que altera o corpo base, mantenha os demais campos. Substitua `R` pelo `id` retornado ao criar a sua reserva de teste. Use períodos livres e limpe as reservas de teste entre os cenários quando possível.
+### Exemplo de reserva
 
-| Requisição | Dados enviados ou condição necessária | HTTP | Mensagem ou resposta esperada |
-| --- | --- | --- | --- |
-| `POST /reservas` | `{}` | 400 | `Informe um hospedeId inteiro e positivo.` |
-| `POST /reservas` | Corpo base com `"hospedeId":2147483647` | 400 | `Hóspede não encontrado.` |
-| `POST /reservas` | Corpo base com `"quartoId":2147483647` | 400 | `Quarto não encontrado.` |
-| `POST /reservas/R/consumos` | `{"servicoId":2147483647,"quantidade":1}` em reserva confirmada | 400 | `Serviço não encontrado.` |
-| `POST /reservas` | Corpo base com `"entrada":"2099-02-29"` | 400 | `Informe datas válidas no formato AAAA-MM-DD.` |
-| `POST /reservas` | Corpo base com `"saida":"2099-06-10"` | 400 | `A data de saída deve ser posterior à entrada.` |
-| `POST /reservas` | Corpo base com `"qtdHospedes":0` | 400 | `A quantidade de hóspedes deve ser um inteiro maior que zero.` |
-| `POST /reservas` | Corpo base com `"saida":"2099-07-11"` | 400 | `A estadia pode ter no máximo 30 noites.` |
-| `POST /reservas` | Crie a reserva do corpo base e repita a requisição | 409 | `Já existe uma reserva para esse quarto no período informado.` |
-| `POST /reservas` | Corpo base com `"qtdHospedes":3` para o quarto 1 | 400 | `A quantidade de hóspedes ultrapassa a capacidade do quarto.` |
-| `POST /reservas` | Corpo base com `"quartoId":8` | 409 | `O quarto está em manutenção.` |
-| `PATCH /reservas/R/checkin` | Reserva com entrada futura | 409 | `O check-in só pode ser realizado a partir da data de entrada.` |
-| `POST /reservas/R/consumos` | `{"servicoId":1,"quantidade":0}` em reserva confirmada | 400 | `A quantidade de consumo deve ser um inteiro maior que zero.` |
-| `DELETE /reservas/R` | Registre um consumo válido na própria reserva de teste | 409 | `A reserva possui consumos vinculados.` |
-| `GET /reservas/2147483648` | ID fora do intervalo de registros existentes | 404 | `Reserva não encontrada.` |
-| `POST /reservas` | Corpo base com `"status":"invalido"` | 400 | `O status da reserva é inválido.` |
-| `POST /reservas` | Corpo base em período livre | 201 | Reserva `confirmada`, com `valorTotal` igual a `480` para duas diárias do quarto 1. |
-| `POST /reservas/R/consumos` | `{"servicoId":1,"quantidade":2}` em reserva aberta | 201 | Consumo com `precoUnitario` igual a `35` e `consumidoEm` com a data atual. |
-| `PATCH /reservas/R/checkout` | No quarto 1, crie uma reserva com entrada hoje e saída dois dias depois. Faça o check-in e registre duas unidades do serviço 1. Repita o check-out. | 200 | Reserva `finalizada`. Duas diárias e esse consumo totalizam `550` nas duas respostas. |
-| `POST /reservas` | Com a reserva base ativa, use `"entrada":"2099-06-12"` e `"saida":"2099-06-13"` no mesmo quarto | 201 | Reserva criada na data de saída da anterior. |
-| `POST /reservas` | Cancele a reserva base com `PATCH /reservas/R/cancelar` e envie o mesmo corpo base | 201 | Nova reserva confirmada no período liberado. |
+```json
+{
+  "hospedeId": 1,
+  "quartoId": 20,
+  "entrada": "2026-12-03",
+  "saida": "2026-12-05",
+  "qtdHospedes": 1
+}
+```
 
-Os status persistidos são o padrão `confirmada` do banco e os valores definidos pelas operações de check-in, check-out e cancelamento. O total e o preço unitário vêm das diárias e dos preços cadastrados no banco. A API valida o total antes de gravá-lo e gera a data de consumo.
+O quarto de ID 20 é o quarto 405 no banco original. Ele tem capacidade para uma pessoa e diária de R$ 180,00. Duas noites ficam em R$ 360,00. Confira se o quarto está livre antes do teste. Para testar o check-in, use a data de entrada do dia do teste (horário de Brasília).
+
+### Tabela de testes
+
+Use o JSON acima como base e altere os campos indicados na tabela. No lugar de `:id`, coloque o ID da reserva usada no teste. As mensagens de erro abaixo indicam o resultado esperado; o texto exato deve ser conferido no código.
+
+| Requisição | Dados ou condição | HTTP | Resultado ou mensagem esperada |
+|---|---|---:|---|
+| GET `/reservas` | Sem corpo. | 200 | Lista de reservas. |
+| GET `/reservas/:id` | ID de reserva existente. | 200 | Dados da reserva. |
+| GET `/reservas/:id` | ID inexistente. | 404 | Reserva não encontrada. |
+| GET `/quartos` | Sem corpo. | 200 | Quartos com tipo, capacidade e status. |
+| POST `/reservas` | Corpo válido de exemplo. | 201 | Reserva confirmada e valor calculado. |
+| POST `/reservas` | Omitir `hospedeId`. | 400 | Campo obrigatório ausente. |
+| POST `/reservas` | `hospedeId: 999999` (conferir se não existe). | 400 | Hóspede não encontrado. |
+| POST `/reservas` | `quartoId: 999999` (conferir se não existe). | 400 | Quarto não encontrado. |
+| POST `/reservas` | `entrada: "2026-02-30"`. | 400 | Data inválida. |
+| POST `/reservas` | Entrada e saída no mesmo dia, ou saída anterior à entrada. | 400 | A saída deve ser posterior à entrada. |
+| POST `/reservas` | Entrada `2026-12-03` e saída `2027-01-03` (31 noites). | 400 | A estadia não pode ultrapassar 30 noites. |
+| POST `/reservas` | `qtdHospedes: 0`, `-1` ou `1.5`. | 400 | Quantidade de hóspedes inválida. |
+| POST `/reservas` | `quartoId: 20`, `qtdHospedes: 2`. | 400 | Capacidade do quarto excedida. |
+| POST `/reservas` | `quartoId: 8`, `qtdHospedes: 1` (quarto 203 em manutenção no banco inicial). | 409 | Quarto em manutenção. |
+| POST `/reservas` | Mesmo quarto e período de outra reserva não cancelada. | 409 | Já existe reserva sobreposta para o quarto. |
+| POST `/reservas` | Entrada na data de saída de outra reserva, em período livre. | 201 | Reserva criada, sem sobreposição. |
+| POST `/reservas` | Reutilizar o período de uma reserva cancelada, sem outro conflito. | 201 | Reserva criada. |
+| PUT `/reservas/:id` | Atualizar uma reserva confirmada com datas válidas e período livre. | 200 | Reserva atualizada, status preservado e total recalculado quando necessário. |
+| PUT `/reservas/:id` | Alterar a reserva para um período em conflito com outra. | 409 | Já existe reserva sobreposta para o quarto. |
+| DELETE `/reservas/:id` | Reserva temporária sem consumos. | 204 | Reserva excluída, sem corpo de resposta. |
+| DELETE `/reservas/:id` | Reserva com consumos vinculados (ex.: ID 1 no banco inicial). | 409 | Reserva possui consumos vinculados. |
+| PATCH `/reservas/:id/checkin` | Reserva confirmada com entrada no futuro. | 409 | Check-in não permitido antes da entrada. |
+| PATCH `/reservas/:id/checkin` | Reserva confirmada, quarto disponível e entrada no dia atual. | 200 | Reserva hospedada e quarto ocupado. |
+| POST `/reservas/:id/consumos` | Reserva hospedada, `{"servicoId": 1, "quantidade": 0}`. | 400 | Quantidade de consumo inválida. |
+| POST `/reservas/:id/consumos` | Reserva hospedada, `{"servicoId": 999999, "quantidade": 1}`; serviço inexistente. | 400 | Serviço não encontrado. |
+| POST `/reservas/:id/consumos` | Reserva hospedada, omitir `servicoId` ou `quantidade`. | 400 | Campo obrigatório ausente. |
+| POST `/reservas/:id/consumos` | Reserva hospedada, `{"servicoId": 1, "quantidade": 2}`. | 201 | Consumo registrado (R$ 70,00 no banco inicial). |
+| PATCH `/reservas/:id/checkout` | Reserva hospedada do exemplo, após registrar os dois cafés. | 200 | Reserva finalizada, quarto disponível e total de R$ 430,00. |
+| PATCH `/reservas/:id/cancelar` | Reserva confirmada de teste. | 200 | Reserva cancelada e período liberado. |
+
+Para as operações de check-in, check-out, consumo e cancelamento, um ID de reserva inexistente deve retornar 404. As respostas de erro seguem o formato `{ "erro": "Mensagem em português." }`.
+
+A API controla os status das reservas e dos quartos. Os preços vêm do banco, e a API calcula os valores da reserva e dos consumos. Não há rotas de cadastro de hóspedes, quartos, tipos de quarto ou serviços, pois elas não fazem parte das dez rotas obrigatórias.
+
+### Tradução de erros do PostgreSQL
+
+| Código | Restrição | Status HTTP |
+|---|---|---:|
+| 23505 | UNIQUE | 409 |
+| 23503 | Chave estrangeira | 400 para referência inexistente; 409 para exclusão de registro em uso |
+| 23P01 | EXCLUDE (sobreposição de reservas) | 409 |
+| 23514 | CHECK | 400 |
+| 23502 | NOT NULL | 400 |
+
+### Demonstração completa
+
+1. Crie uma reserva com `POST /reservas` e guarde o ID retornado.
+2. Faça o check-in com `PATCH /reservas/:id/checkin`.
+3. Registre dois cafés da manhã com `POST /reservas/:id/consumos`, enviando `{"servicoId": 1, "quantidade": 2}`.
+4. Faça o check-out com `PATCH /reservas/:id/checkout` e confira o total.
+5. Use `GET /quartos` para conferir se o quarto ficou disponível.
+
